@@ -223,6 +223,18 @@ fn main() {
         s.update_status();
     }
 
+    // Keep the monitor proxy (9933) alive: probe at startup and start it
+    // when dead (replaces the PS-era on-demand launcher).
+    {
+        let st = state.clone();
+        std::thread::spawn(move || {
+            let mut s = st.lock().unwrap();
+            if let Err(e) = s.ensure_monitor_server() {
+                s.set_message(false, &e);
+            }
+        });
+    }
+
     // ---- GUI ----
     let native_options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()

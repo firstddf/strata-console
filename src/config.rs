@@ -352,6 +352,20 @@ impl AppConfig {
         self.router_dir_path().join("presets")
     }
 
+    /// Python interpreter of the Strata control package (runs the monitor
+    /// proxy dashboard_server.py). Falls back to PATH when absent.
+    pub fn control_python(&self) -> PathBuf {
+        let name = if cfg!(windows) { "python.exe" } else { "python3" };
+        let p = PathBuf::from(&self.strata_dir)
+            .join("control")
+            .join("python")
+            .join(name);
+        if p.is_file() {
+            return p;
+        }
+        PathBuf::from(name)
+    }
+
     pub fn backup_dir(&self) -> PathBuf {
         self.router_dir_path().join("backups")
     }

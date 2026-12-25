@@ -93,3 +93,16 @@ impl RouterApi {
         self.health().is_ok()
     }
 }
+
+/// Whether the local monitor proxy answers /api/ping (same probe as the
+/// PS-era launcher: 200 + body token).
+pub fn monitor_probe_ok(url: &str) -> bool {
+    match agent_with_timeout(Duration::from_secs(1)).get(url).call() {
+        Ok(mut res) => {
+            let status = res.status().as_u16();
+            let body = res.body_mut().read_to_string().unwrap_or_default();
+            status == 200 && body.contains("strata-router-dashboard")
+        }
+        Err(_) => false,
+    }
+}

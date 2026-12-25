@@ -367,10 +367,17 @@ fn render_console(ui: &mut egui::Ui, state: &Arc<Mutex<CoreState>>, ctx: &egui::
                 if ui.add_sized(egui::vec2(136.0, 40.0), egui::Button::new("打开网页")).clicked() { let url = { state.lock().unwrap().config.base_url() }; let _ = open_with_default_app(&url); }
                 if ui.add_sized(egui::vec2(136.0, 40.0), egui::Button::new("刷新状态")).clicked() { let mut st = state.lock().unwrap(); st.update_status(); }
                 if ui.add_sized(egui::vec2(136.0, 40.0), egui::Button::new("监控面板")).clicked() {
-                    // Open the monitor web page (like the PS console), not an
-                    // embedded view.
-                    let url = { let st = state.lock().unwrap(); format!("http://{}:9933/", st.config.host) };
-                    let _ = open_with_default_app(&url);
+                    // Like the PS-era launcher: start the 9933 proxy when
+                    // dead, then open the monitor web page.
+                    let mut st = state.lock().unwrap();
+                    match st.ensure_monitor_server() {
+                        Ok(()) => {
+                            let url = format!("http://{}:9933/", st.config.host);
+                            drop(st);
+                            let _ = open_with_default_app(&url);
+                        }
+                        Err(e) => st.set_message(false, &e),
+                    }
                 }
             });
             if ui.add_sized(egui::vec2(136.0, 40.0), egui::Button::new("退出")).clicked() { let mut st = state.lock().unwrap(); st.really_exit = true; st.exit_request = true; }

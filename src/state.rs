@@ -14,7 +14,7 @@ use serde_json::Value;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::Child;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 pub const THINKING_LEVELS: [&str; 4] = ["off", "low", "high", "xhigh"];
 pub const THINKING_LABELS: [&str; 4] = ["关 (off)", "low", "high", "xhigh"];
@@ -115,6 +115,16 @@ fn build_number_options(base: &[i64], current: i64) -> Vec<i64> {
 
 fn parse_i64(s: &str) -> i64 {
     s.trim().parse::<i64>().unwrap_or(0)
+}
+
+/// Save-as containment: the target's parent must canonicalize to the presets
+/// dir or to a directory under it. Canonicalizing both sides keeps the
+/// comparison free of Windows `\\?\` verbatim prefixes and case differences
+/// (a plain string prefix test never matched, 2026-12-25 fix).
+fn path_under(root: &Path, full: &Path) -> bool {
+    full.parent()
+        .and_then(|p| std::fs::canonicalize(p).ok())
+        .is_some_and(|p| p.starts_with(root))
 }
 
 /// Local timestamp yyyyMMdd-HHmmssfff (PowerShell Get-Date on Windows,
@@ -590,8 +600,8 @@ impl CoreState {
         Ok(())
     }
 
-    /// Save the draft as a preset file inside the presets dir.
-    pub fn save_draft_as_preset_file(&mut self, path: &Path) -> Result<PathBuf, String> {
+/// Save the draft as a preset file inside the presets dir.
+pub fn save_draft_as_preset_file(&mut self, path: &Path) -> Result<PathBuf, String> {
         if self.draft.is_none() {
             return Err("没有可保存的配置。".to_string());
         }
@@ -614,10 +624,11 @@ impl CoreState {
         }
         let preset_root = std::fs::canonicalize(self.config.presets_dir())
             .unwrap_or_else(|_| self.config.presets_dir());
-        let full_str = full.to_string_lossy().to_string();
-        let root_str = preset_root.to_string_lossy().to_string();
-        if !full_str.starts_with(&root_str) {
-            return Err(format!("只能另存到参数文件目录：{root_str}"));
+        if !path_under(&preset_root, &full) {
+            return Err(format!(
+                "只能另存到参数文件目录：{}",
+                self.config.presets_dir().to_string_lossy()
+            ));
         }
         let _ = std::fs::create_dir_all(&preset_root);
         self.apply_controls_to_draft()?;
@@ -663,6 +674,35 @@ impl CoreState {
                 mtp
             )
         }
+    }
+
+    /// Probe the local monitor proxy (dashboard_server.py on 9933) and start
+    /// it when dead; blocks up to ~10 s waiting for it to answer. The Rust
+    /// console replaces the PS-era on-demand launcher (strata-router-monitor*.ps1).
+    pub fn ensure_monitor_server(&self) -> Result<(), String> {
+        let url = format!("http://{}:9933/api/ping", self.config.host);
+        if crate::api::monitor_probe_ok(&url) {
+            return Ok(());
+        }
+        let py = self.config.control_python();
+        let srv = self.config.router_dir_path().join("dashboard_server.py");
+        let mut cmd = std::process::Command::new(&py);
+        cmd.arg("-u")
+            .arg(&srv)
+            .current_dir(self.config.router_dir_path())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null());
+        #[cfg(windows)]
+        cmd.creation_flags(0x08000000); // CREATE_NO_WINDOW
+        cmd.spawn()
+            .map_err(|e| format!("监控服务启动失败：{e}"))?;
+        for _ in 0..40 {
+            std::thread::sleep(Duration::from_millis(250));
+            if crate::api::monitor_probe_ok(&url) {
+                return Ok(());
+            }
+        }
+        Err("监控服务启动超时：9933 无响应。".to_string())
     }
 
     // ------------------------------------------------------------------
@@ -910,5 +950,30 @@ impl CoreState {
     /// Base URL copied by the 「复制服务地址」 button.
     pub fn base_url_v1(&self) -> String {
         format!("{}/v1", self.config.base_url())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::path_under;
+    use std::fs;
+    use std::path::Path;
+
+    #[test]
+    fn save_as_requires_presets_dir() {
+        // %TEMP% is denied for test processes under the harness (Low IL vs
+        // Medium label); the crate target dir is writable (cargo writes there).
+        let base = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("target")
+            .join("save-as-test");
+        let presets = base.join("presets");
+        fs::create_dir_all(presets.join("archive")).unwrap();
+        fs::create_dir_all(base.join("presets-backup")).unwrap();
+        let root = fs::canonicalize(&presets).unwrap();
+        assert!(path_under(&root, &presets.join("x.json")));
+        assert!(path_under(&root, &presets.join("archive").join("x.json")));
+        // sibling with the same string prefix must be rejected
+        assert!(!path_under(&root, &base.join("presets-backup").join("x.json")));
+        fs::remove_dir_all(&base).unwrap();
     }
 }
