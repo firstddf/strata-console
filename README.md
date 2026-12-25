@@ -1,6 +1,6 @@
 # Strata 路由控制台（Rust）
 
-[![version](https://img.shields.io/badge/version-0.0.2-blue)]()
+[![version](https://img.shields.io/badge/version-0.0.3-blue)]()
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 Strata 路由控制台的独立 Rust 实现：单 exe（egui/eframe + 系统托盘），替代原 PowerShell WinForms 控制台
@@ -11,7 +11,7 @@ Strata 路由控制台的独立 Rust 实现：单 exe（egui/eframe + 系统托�
 > portable exe (egui/eframe + system tray) replacing the PowerShell WinForms console. Portable config
 > (Strata/model directories via config or CLI), cross-platform process management (Windows scheduled
 > task or direct spawn), single-instance, tray/minimize-to-tray, Qwen4 parameter editing, presets,
-> monitor web page, autostart toggles.
+> monitor web page (with proxy auto-start), autostart toggles.
 
 ## 功能
 
@@ -20,7 +20,9 @@ Strata 路由控制台的独立 Rust 实现：单 exe（egui/eframe + 系统托�
 - **Qwen4 参数编辑**：思考档（off/low/high/xhigh）、上下文（128K–1M）、预填（4096/8192/16384）、MTP 开关、预留显存；底稿模型（改动只进底稿，启动/重启才备份写回）；读取任意配置 JSON 回填；另存为参数文件进下拉。
 - **模型 / 参数文件下拉**按 arch 过滤（qwen4 / nemochonk）；预设显示管理（preset-visibility.json）。
 - **API key 显示/复制、Base URL 复制**。
-- **监控面板**：打开浏览器到监控网页 `http://<host>:9933/`。
+- **监控面板**：打开浏览器到监控网页 `http://<host>:9933/`；启动时与按钮点击都会探活
+  `/api/ping`，9933 代理（`dashboard_server.py`）不在则自动拉起（桌面旧快捷方式/
+  `strata-router-monitor.ps1` 仍作备用入口，共用同一探活判据，不会重复拉起）。
 - **两个独立自启开关**：「开启服务」= 任务计划 `\StrataRouter` 开机自启开/关（不停当前实例）；「自动启动程序」= 登录后自启并缩托盘（HKCU Run）。
 - **托盘**：最小化 / ✕ 收进托盘（任务栏按钮消失、托盘图标作入口）；托盘菜单「打开控制台 / 退出」。
 - **单实例**：重复启动唤起已运行实例（TCP 握手）。

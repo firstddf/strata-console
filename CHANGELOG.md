@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.0.3 (2026-12-25)
+
+- Fix: save-as parameter file always failed — the containment check compared the
+  file-dialog path against `canonicalize()`'s Windows `\\?\` verbatim form, so
+  `starts_with` never matched. Now the target's parent is canonicalized and
+  compared component-wise against the presets dir (unit test
+  `save_as_requires_presets_dir`); the error message shows the plain path.
+- Added: monitor proxy (dashboard_server.py, 9933) auto-start — the console
+  probes `/api/ping` at startup and on the monitor-panel button and spawns the
+  proxy when dead (replaces the PS-era on-demand launcher; the desktop shortcut
+  / launcher stays as a backup entry).
+- Synced router/ template: monitor daily/monthly statistics
+  (`dashboard_server.py`, `monitor.html`).
+- Version 0.0.3: GitHub Release `v0.0.3` attaches the exe and
+  `strata-router-template.zip`.
+
 ## 0.0.2 (2026-12-25)
 
 - Added `router/` service-side template (sanitized): service scripts
