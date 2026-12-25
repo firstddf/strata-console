@@ -1,6 +1,6 @@
 # Strata 路由控制台（Rust）
 
-[![version](https://img.shields.io/badge/version-0.01-blue)]()
+[![version](https://img.shields.io/badge/version-0.0.2-blue)]()
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 Strata 路由控制台的独立 Rust 实现：单 exe（egui/eframe + 系统托盘），替代原 PowerShell WinForms 控制台

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (2026-12-25)
+## 0.0.2 (2026-12-25)
 
 - Added `router/` service-side template (sanitized): service scripts
   (`run-strata-router.bat`, `strata-router.ps1/.cmd`, `install-strata-router.ps1`,
@@ -13,6 +13,7 @@
 - Screenshots refreshed to the current build: console screenshot now shows the masked
   API key and the Shape Engine-only version line; monitor screenshot replaced with the
   current dark dashboard (hardware line, KPI cards, charts); README embeds the monitor shot.
+- Version 0.0.2: GitHub Release `v0.0.2` attaches the exe and `strata-router-template.zip` (router/ template).
 
 ## 0.01 (2026-12-25)
 
