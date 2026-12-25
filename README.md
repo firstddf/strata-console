@@ -31,6 +31,8 @@ Strata 路由控制台的独立 Rust 实现：单 exe（egui/eframe + 系统托�
 
 ![控制台](screenshots/final.png)
 
+![监控面板](screenshots/shot-mon.png)
+
 ## 安装与运行
 
 1. 构建：`cargo build --release`（产物 `target\release\strata-console.exe`）。

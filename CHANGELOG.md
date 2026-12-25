@@ -10,6 +10,9 @@
   `preset-visibility.json`, and `api-key.example.txt`. Machine paths replaced with
   placeholders; `.gitignore` covers runtime artifacts; README documents the pairing.
 - Old PowerShell console (`strata-router-gui.ps1`) intentionally not included.
+- Screenshots refreshed to the current build: console screenshot now shows the masked
+  API key and the Shape Engine-only version line; monitor screenshot replaced with the
+  current dark dashboard (hardware line, KPI cards, charts); README embeds the monitor shot.
 
 ## 0.01 (2026-12-25)
 
