@@ -1,0 +1,7 @@
+{
+    "qwen4-800k.json":  true,
+    "qwen4-128k.json":  false,
+    "qwen4-256k.json":  true,
+    "qwen4-1m.json":  false,
+    "qwen4-512k.json":  true
+}

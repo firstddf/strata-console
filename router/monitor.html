@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Strata 路由监控</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop stop-color='%235bc0ff'/%3E%3Cstop offset='1' stop-color='%237d6bff'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='%230b1526'/%3E%3Ctext x='32' y='43' font-family='Segoe UI,Arial' font-size='34' font-weight='700' text-anchor='middle' fill='url(%23g)'%3ES%3C/text%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#060d1a; --text:#e9f1ff; --muted:#8ea4c4; --line:rgba(148,178,220,.16);
+  --card:rgba(17,30,51,.82); --card2:rgba(12,22,39,.82);
+  --accent:#5bc0ff; --accent2:#8b7dff; --good:#37d6a0; --warn:#f6b94a; --bad:#ff6b7d;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  min-height:100vh; color:var(--text);
+  font-family:"Segoe UI","Microsoft YaHei UI","Microsoft YaHei",sans-serif;
+  background:
+    radial-gradient(1100px 680px at 12% -10%, rgba(31,104,170,.38) 0%, rgba(31,104,170,0) 55%),
+    radial-gradient(900px 620px at 105% 2%, rgba(99,73,190,.27) 0%, rgba(99,73,190,0) 55%),
+    linear-gradient(180deg,#081325 0%, #060d1a 60%);
+  background-attachment:fixed;
+  user-select:text;
+}
+.wrap{max-width:1280px;margin:0 auto;padding:28px 28px 36px}
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;margin-bottom:20px;flex-wrap:wrap}
+.eyebrow{font-size:11px;letter-spacing:.24em;color:var(--accent);font-weight:700}
+h1{margin:6px 0 4px;font-size:34px;font-weight:650;letter-spacing:.4px}
+.sub{font-size:13px;color:var(--muted)}
+#hwcfg{font-size:16px}
+.sub b{color:#b9d4f5;font-weight:600}
+.dot{margin:0 6px;color:#4f6684}
+.hcontrol{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.pill{display:inline-flex;align-items:center;gap:7px;border-radius:999px;padding:7px 12px;font-size:12px;border:1px solid var(--line);background:rgba(255,255,255,.035);color:var(--muted);white-space:nowrap}
+.pill:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;display:inline-block;box-shadow:0 0 10px currentColor}
+.pill.good{color:var(--good);border-color:rgba(55,214,160,.25);background:rgba(55,214,160,.08)}
+.pill.warn{color:var(--warn);border-color:rgba(246,185,74,.25);background:rgba(246,185,74,.08)}
+.pill.bad{color:var(--bad);border-color:rgba(255,107,125,.28);background:rgba(255,107,125,.08)}
+.btn{appearance:none;border:1px solid rgba(140,175,225,.22);border-radius:10px;padding:9px 14px;font-size:13px;font-weight:600;color:#d9e8ff;background:rgba(255,255,255,.045);cursor:pointer;transition:background .12s,border-color .12s,opacity .12s}
+.btn:hover{background:rgba(255,255,255,.09);border-color:rgba(140,175,225,.4)}
+.btn.primary{border-color:transparent;background:linear-gradient(135deg,#3d9fff,#7d6bff)}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn:disabled{opacity:.45;cursor:wait}
+.offline{display:none;margin:0 0 16px;padding:12px 16px;border-radius:12px;background:rgba(255,107,125,.12);border:1px solid rgba(255,107,125,.3);color:#ffd0d5;font-size:13px}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.card{background:linear-gradient(180deg,var(--card) 0%,var(--card2) 100%);border:1px solid var(--line);border-radius:16px;padding:16px 18px;box-shadow:0 18px 40px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.035);backdrop-filter:blur(6px)}
+.k{font-size:11px;letter-spacing:.09em;color:var(--muted);text-transform:uppercase;font-weight:600}
+.v{font-size:36px;font-weight:650;line-height:1.15;margin:8px 0 3px;font-variant-numeric:tabular-nums;letter-spacing:.2px}
+.v.small{font-size:27px}
+.unit{font-size:14px;font-weight:500;color:var(--muted);margin-left:5px;letter-spacing:0}
+.subline{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar{height:6px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden;margin-top:12px}
+.bar i{display:block;height:100%;border-radius:99px;width:0;background:linear-gradient(90deg,#2f9df2,#5ed5c0);transition:width .45s ease}
+.bar.violet i{background:linear-gradient(90deg,#8b7dff,#5bc0ff)}
+.bar.amber i{background:linear-gradient(90deg,#f6b94a,#ff8d69)}
+.charts{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+.card h3{margin:0 0 10px;font-size:14px;font-weight:600;color:#cfe2ff;display:flex;justify-content:space-between;align-items:baseline}
+.card h3 em{font-style:normal;font-weight:500;font-size:11px;color:var(--muted)}
+canvas{display:block;width:100%;height:190px}
+.details{display:grid;grid-template-columns:1.12fr .88fr;gap:14px;margin-top:14px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:11px 16px}
+.stat .sk{font-size:11px;color:var(--muted);letter-spacing:.03em}
+.stat .sv{font-size:21px;font-weight:600;margin-top:3px;font-variant-numeric:tabular-nums;color:#e7f2ff}
+.stat .ss{font-size:11px;color:var(--muted);margin-top:2px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font-size:12px;color:#c6d9f2;border:1px solid var(--line);background:rgba(255,255,255,.032);border-radius:9px;padding:6px 10px;white-space:nowrap}
+.chip b{color:#f2f8ff;font-weight:600}
+.conv{margin-top:12px;padding-top:11px;border-top:1px solid rgba(148,178,220,.12);font-size:12px;color:var(--muted);line-height:1.7}
+.conv b{color:#c9def8;font-weight:600}
+.tablecard{margin-top:14px}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{text-align:right;font-weight:500;color:var(--muted);padding:4px 6px 8px;border-bottom:1px solid var(--line);font-size:11px;letter-spacing:.03em}
+th:first-child,td:first-child{text-align:left}
+td{text-align:right;padding:7px 6px;border-bottom:1px solid rgba(148,178,220,.07);font-variant-numeric:tabular-nums;color:#d7e6fa}
+tr:last-child td{border-bottom:0}
+td.dim{color:var(--muted)}
+.foot{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-top:16px;color:#6e86a9;font-size:11px}
+.ok{color:var(--good)} .warnc{color:var(--warn)} .badc{color:var(--bad)}
+.versions{margin-top:8px;font-size:12px;line-height:1.6;color:#8ea4c4;display:inline}
+.versions b{color:#b9d4f5;font-weight:600;margin-right:4px}
+@media(max-width:1100px){.kpis{grid-template-columns:repeat(2,1fr)}.details{grid-template-columns:1fr}.charts{grid-template-columns:1fr}}
+@media(max-width:680px){.wrap{padding:18px 14px}.stats{grid-template-columns:repeat(2,1fr)}h1{font-size:28px}.v{font-size:30px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <div class="eyebrow">STRATA · LOCAL ROUTER</div>
+      <h1>监控面板</h1>
+      <div class="sub"><b id="model">—</b><span class="dot">·</span>上下文 <b id="ctx">—</b></div>
+      <div class="sub" id="hwcfg">CPU <b>Intel Xeon E5-2666 v3</b> 10核/20线程 <span class="dot">·</span> 内存 <b>64 GB</b> <span class="dot">·</span> 显卡 <b>NVIDIA Tesla V100-SXM2-16GB</b> 显存 16 GB</div>
+      <div class="versions" id="versions"></div>
+    </div>
+    <div class="hcontrol">
+      <span id="connPill" class="pill warn">连接中</span>
+      <span id="statePill" class="pill">—</span>
+      <button id="btnLoad" class="btn primary">加载模型</button>
+      <button id="btnUnload" class="btn">卸载模型</button>
+    </div>
+  </header>
+
+  <div id="offline" class="offline">无法连接 StrataRouter（9931）。请打开桌面「Strata 路由控制台」点击「启动服务」。</div>
+
+  <section class="kpis">
+    <div class="card">
+      <div class="k">GPU 利用率</div>
+      <div class="v"><span id="gpuUtil">—</span><span class="unit">%</span></div>
+      <div class="subline" id="gpuSub">—</div>
+      <div class="bar"><i id="gpuBar"></i></div>
+    </div>
+    <div class="card">
+      <div class="k">显存使用</div>
+      <div class="v"><span id="vramPct">—</span><span class="unit">%</span></div>
+      <div class="subline" id="vramSub">—</div>
+      <div class="bar violet"><i id="vramBar"></i></div>
+    </div>
+    <div class="card">
+      <div class="k">输出吞吐</div>
+      <div class="v"><span id="tokNow">—</span><span class="unit">tok/s</span></div>
+      <div class="subline" id="tokSub">—</div>
+      <div class="bar amber"><i id="tokBar"></i></div>
+    </div>
+    <div class="card">
+      <div class="k">模型状态</div>
+      <div class="v small"><span id="stateVal">—</span></div>
+      <div class="subline" id="stateSub">—</div>
+      <div class="subline" id="stateSub2" style="margin-top:5px">—</div>
+    </div>
+  </section>
+
+  <section class="charts">
+    <div class="card"><h3>GPU 利用率 <em>最近 60 个采样 · %</em></h3><canvas id="chartGpu"></canvas></div>
+    <div class="card"><h3>输出吞吐 <em>最近 60 个采样 · tok/s</em></h3><canvas id="chartTok"></canvas></div>
+  </section>
+
+  <section class="details">
+    <div class="card">
+      <h3>最近请求</h3>
+      <div class="stats" id="recentStats"></div>
+    </div>
+    <div class="card">
+      <h3>引擎状态</h3>
+      <div class="chips" id="chips"></div>
+      <div class="conv" id="conv"></div>
+    </div>
+  </section>
+
+  <section class="card tablecard">
+    <h3>最近请求记录 <em>服务端 /metrics requests</em></h3>
+    <table>
+      <thead><tr><th>时间</th><th>主机</th><th>输入</th><th>复用</th><th>输出</th><th>解码 tok/s</th><th>首 token</th><th>命中率</th><th>草稿接受</th><th>耗时</th></tr></thead>
+      <tbody id="histBody"><tr><td colspan="10" class="dim">暂无请求</td></tr></tbody>
+    </table>
+  </section>
+
+  <section class="card tablecard">
+    <h3>各主机用量 <em>按保留的请求记录汇总</em></h3>
+    <table>
+      <thead><tr><th>主机 IP</th><th>请求次数</th><th>输入 tokens</th><th>输出 tokens</th><th>平均解码 tok/s</th><th>平均预填充 tok/s</th><th>最近请求</th></tr></thead>
+      <tbody id="hostBody"><tr><td colspan="7" class="dim">暂无请求</td></tr></tbody>
+    </table>
+  </section>
+
+  <section class="card tablecard">
+    <h3>累计统计</h3>
+    <div class="stats" id="totalStats"></div>
+  </section>
+
+  <div class="foot">
+    <span>数据源：Strata 路由自带 /v1/status · /v1/telemetry · /metrics（history 60 点） · 本地代理 127.0.0.1:9933</span>
+    <span>每秒刷新 · 更新于 <b id="updated">—</b></span>
+  </div>
+</div>
+
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+  const num = (v, d=1) => (v===null || v===undefined || Number.isNaN(Number(v))) ? '—' : Number(v).toFixed(d);
+  const int = v => {
+    if (v===null || v===undefined) return '—';
+    const n = Math.round(Number(v));
+    return n.toLocaleString('en-US');
+  };
+  const gib = b => (b===null || b===undefined) ? '—' : (Number(b)/1073741824).toFixed(1);
+  const uptime = s => { s=Number(s)||0; const h=Math.floor(s/3600), m=Math.floor(s%3600/60), ss=Math.floor(s%60); return h>0 ? h+'h '+m+'m' : (m>0 ? m+'m '+ss+'s' : ss+'s'); };
+  const hhmmss = ts => { const d = ts ? new Date(ts*1000) : new Date(); return d.toLocaleTimeString('zh-CN',{hour12:false}); };
+  const esc = s => String(s===null||s===undefined?'':s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+  let lastSnap = null;
+  let versionsCache = null;
+
+  function drawChart(canvas, values, opts){
+    const w = canvas.clientWidth || 560, h = canvas.clientHeight || 190;
+    const dpr = window.devicePixelRatio || 1;
+    if (canvas.width !== Math.round(w*dpr) || canvas.height !== Math.round(h*dpr)) { canvas.width = Math.round(w*dpr); canvas.height = Math.round(h*dpr); }
+    const g = canvas.getContext('2d');
+    g.setTransform(dpr,0,0,dpr,0,0);
+    g.clearRect(0,0,w,h);
+    const vals = (values||[]).map(Number).filter(Number.isFinite);
+    const padL=38, padR=10, padT=10, padB=20;
+    let mx = Math.max(0, ...vals);
+    if (opts.max) mx = opts.max;
+    if (mx < (opts.minMax||1)) mx = opts.minMax||1;
+    g.strokeStyle='rgba(160,190,230,.08)'; g.lineWidth=1;
+    g.fillStyle='rgba(150,172,205,.62)'; g.font='10px "Segoe UI",sans-serif'; g.textBaseline='middle';
+    for(let i=0;i<=4;i++){
+      const yy = padT + (h-padT-padB)*i/4;
+      g.beginPath(); g.moveTo(padL,yy); g.lineTo(w-padR,yy); g.stroke();
+      g.fillText(String(Math.round(mx*(1-i/4))), 4, yy);
+    }
+    if (vals.length >= 2) {
+      const X = i => padL + (w-padL-padR)*i/(vals.length-1);
+      const Y = v => h-padB - (h-padT-padB)*Math.max(0,Math.min(1,v/mx));
+      const grd = g.createLinearGradient(0,padT,0,h-padB);
+      grd.addColorStop(0,opts.fill); grd.addColorStop(1,'rgba(0,0,0,0)');
+      g.beginPath(); g.moveTo(X(0),h-padB); vals.forEach((v,i)=>g.lineTo(X(i),Y(v))); g.lineTo(X(vals.length-1),h-padB); g.closePath();
+      g.fillStyle=grd; g.fill();
+      g.beginPath(); vals.forEach((v,i)=>{ if(i===0) g.moveTo(X(i),Y(v)); else g.lineTo(X(i),Y(v)); });
+      g.strokeStyle=opts.color; g.lineWidth=2; g.lineJoin='round'; g.lineCap='round'; g.stroke();
+      const lx=X(vals.length-1), ly=Y(vals[vals.length-1]);
+      g.beginPath(); g.arc(lx,ly,3.2,0,Math.PI*2); g.fillStyle=opts.color; g.fill();
+    } else {
+      g.fillStyle='rgba(150,172,205,.6)'; g.font='12px "Segoe UI",sans-serif'; g.fillText('暂无历史采样', padL+8, h/2);
+    }
+  }
+
+  async function loadVersions(){
+    try {
+      const r = await fetch('/api/versions', {cache:'no-store'});
+      if(!r.ok) throw new Error('HTTP '+r.status);
+      versionsCache = await r.json();
+      renderVersions();
+    } catch(e) {
+      console.error('Failed to load versions:', e);
+    }
+  }
+
+  function renderVersions(){
+    if (!versionsCache) return;
+    
+    const v = versionsCache;
+    const parts = [];
+    
+    // Desktop App version
+    if (v.desktop_app) {
+      parts.push('<b>Desktop App:</b> ' + esc(v.desktop_app));
+    }
+    
+    // Control version
+    if (v.control) {
+      parts.push('<b>Control:</b> ' + esc(v.control));
+    }
+    
+    // Current engine version only
+    if (v.current_engine) {
+      parts.push('<b>Engine (当前):</b> ' + esc(v.current_engine));
+    }
+    
+    // Join with separator and display inline
+    $('versions').innerHTML = parts.join(' <span class="dot">·</span> ');
+  }
+
+  function render(s){
+    const h=s.health, st=s.status, t=s.telemetry, m=s.metrics;
+    if (!h || !st) { throw new Error('health/status missing'); }
+    $('offline').style.display='none';
+    $('connPill').className='pill good'; $('connPill').textContent='已连接';
+    const loaded=!!h.loaded;
+    $('statePill').className='pill '+(loaded?'good':'warn'); $('statePill').textContent=loaded?'模型已加载':'模型已卸载';
+    $('model').textContent=h.model||'—';
+    $('ctx').textContent=Number(h.max_context||0).toLocaleString('en-US');
+    const g=(t&&t.devices&&t.devices[0])||null;
+    if (g) {
+      $('gpuUtil').textContent=num(g.util,0);
+      $('gpuSub').textContent=g.name+' · '+g.temp+'°C · '+num(g.power,1)+'W / '+g.power_limit+'W · PCIe Gen'+g.pcie_gen+' ×'+g.pcie_width;
+      $('gpuBar').style.width=Math.max(0,Math.min(100,Number(g.util)||0))+'%';
+      const pct=100*Number(g.mem_used||0)/Math.max(1,Number(g.mem_total||0));
+      $('vramPct').textContent=num(pct,1);
+      $('vramSub').textContent=gib(g.mem_used)+' / '+gib(g.mem_total)+' GiB · 空闲 '+gib(Number(g.mem_total||0)-Number(g.mem_used||0))+' GiB';
+      $('vramBar').style.width=Math.min(100,pct)+'%';
+    }
+    const live=(m&&m.live)||{};
+    const reqs=(m&&Array.isArray(m.requests))?m.requests:[];
+    const last=reqs[0]||null;
+    let tokNow=live.tok_s;
+    if (tokNow===null||tokNow===undefined) tokNow=last?last.decode_tok_s:null;
+    $('tokNow').textContent=num(tokNow,1);
+    $('tokSub').textContent='最近请求 '+(last?num(last.decode_tok_s,1):'—')+' · 平均 '+num(live.tok_s_mean,1)+' · 预填充 '+num(live.prefill_tok_s_mean,1)+' tok/s';
+    $('tokBar').style.width=Math.max(0,Math.min(100,(Number(tokNow)||0)/1.2))+'%';
+    $('stateVal').textContent=loaded?'已加载':'已卸载';
+    $('stateVal').className=loaded?'ok':'warnc';
+    $('stateSub').textContent='运行 '+uptime(st.uptime_s)+' · 请求 '+(st.activity?st.activity.requests:'—')+' · 进行中 '+(st.activity?st.activity.in_flight:'—')+' · 队列 '+(live.queued===undefined?'—':live.queued);
+    $('stateSub2').textContent='引擎进程 '+(m&&m.engine?'在线':'—')+' · 并发槽 '+((st.concurrency&&st.concurrency.serving)||'—')+' · 上下文 '+(h.max_context||'—');
+
+    // recent request
+    let rs='';
+    if (last) {
+      const acc = last.drafts_offered>0 ? (100*last.drafts_accepted/last.drafts_offered) : 0;
+      const hit = 100*Number(last.hit_rate||0);
+      const seq = [
+        ['输入 → 输出', int(last.prompt_tokens)+' → '+int(last.output_tokens), 'tok · 复用 '+int(last.reused)],
+        ['首 token', num(last.first_engine_token_s,3)+' s', 'TTFT'],
+        ['解码速度', num(last.decode_tok_s,1)+' tok/s', '输入 '+num(last.prompt_ms,0)+' ms'],
+        ['专家命中率', num(hit,1)+'%', 'cache hit'],
+        ['草稿接受', num(acc,1)+'%', int(last.drafts_accepted)+'/'+int(last.drafts_offered)],
+        ['总耗时', num(last.duration_s,1)+' s', esc(last.finish||'')]
+      ];
+      rs = seq.map(x=>'<div class="stat"><div class="sk">'+x[0]+'</div><div class="sv">'+x[1]+'</div><div class="ss">'+x[2]+'</div></div>').join('');
+    } else { rs='<div class="stat"><div class="sk">暂无请求</div><div class="sv">—</div></div>'; }
+    $('recentStats').innerHTML=rs;
+
+    // engine chips
+    const e=(m&&m.engine)||{};
+    const chips = [
+      ['KV', e.kv||'—'], ['上下文', (e.max_context||e.context||'—')],
+      ['专家槽', (e.expert_slots||'—')+' / '+(e.experts||'—')], ['专家缓存', (e.expert_cache_mib||'—')+' MiB'],
+      ['显存空闲', (e.vram_free_mib||'—')+' MiB'], ['预填充', e.prefill_cap||e.prefill||'—'], ['推测解码', e.spec||'—'], ['工作进程', e.pool_workers||'—']
+    ];
+    $('chips').innerHTML=chips.map(x=>'<span class="chip">'+x[0]+' <b>'+esc(x[1])+'</b></span>').join('');
+    const cc=(m&&m.conversation_cache)||{};
+    $('conv').innerHTML='<b>对话缓存</b> · parked '+int(cc.parked)+' · slots '+int(cc.slots)+' · '+(gib(cc.bytes))+' GiB · parks '+int(cc.parks)+' · restores '+int(cc.restores)+' · evictions '+int(cc.evictions)+' · '+(cc.enabled?'enabled':'disabled');
+
+    // history table (latest 8)
+    const rows=reqs.slice(0,8);
+    if (rows.length) {
+      $('histBody').innerHTML=rows.map(r=>{
+        const acc=r.drafts_offered>0?num(100*r.drafts_accepted/r.drafts_offered,0)+'%':'—';
+        return '<tr><td class="dim">'+hhmmss(r.time)+'</td><td class="dim">'+esc(r.client_ip||'—')+'</td><td>'+int(r.prompt_tokens)+'</td><td class="dim">'+int(r.reused)+'</td><td>'+int(r.output_tokens)+'</td><td>'+num(r.decode_tok_s,1)+'</td><td>'+num(r.first_engine_token_s,3)+' s</td><td>'+num(100*Number(r.hit_rate||0),1)+'%</td><td>'+acc+'</td><td>'+num(r.duration_s,1)+' s</td></tr>';
+      }).join('');
+    } else { $('histBody').innerHTML='<tr><td colspan="10" class="dim">暂无请求</td></tr>'; }
+
+    // per-host usage and speed
+    const hostAgg = new Map();
+    for (const r of reqs) {
+      const ip = r.client_ip || '未知';
+      let h = hostAgg.get(ip);
+      if (!h) { h = {ip, requests:0, prompt:0, reused:0, output:0, decode_ms:0, prompt_ms:0, last:0}; hostAgg.set(ip,h); }
+      h.requests++;
+      h.prompt += Number(r.prompt_tokens)||0;
+      h.reused += Number(r.reused)||0;
+      h.output += Number(r.output_tokens)||0;
+      h.decode_ms += Number(r.decode_ms)||0;
+      h.prompt_ms += Number(r.prompt_ms)||0;
+      h.last = Math.max(h.last, Number(r.time)||0);
+    }
+    const hostRows = [...hostAgg.values()].sort((a,b)=>b.output-a.output || b.requests-a.requests);
+    if (hostRows.length) {
+      $('hostBody').innerHTML=hostRows.map(h=>{
+        const dec = h.decode_ms>0 ? h.output/(h.decode_ms/1000) : null;
+        const fresh = h.prompt - h.reused;
+        const pre = h.prompt_ms>0 && fresh>0 ? fresh/(h.prompt_ms/1000) : null;
+        return '<tr><td>'+esc(h.ip)+'</td><td>'+int(h.requests)+'</td><td>'+int(h.prompt)+'</td><td>'+int(h.output)+'</td><td>'+num(dec,1)+'</td><td>'+num(pre,1)+'</td><td class="dim">'+(h.last?hhmmss(h.last):'—')+'</td></tr>';
+      }).join('');
+    } else { $('hostBody').innerHTML='<tr><td colspan="7" class="dim">暂无请求</td></tr>'; }
+
+    const tt=(m&&m.totals)||{};
+    const avgDec = tt.decode_ms>0 ? tt.output_tokens/(tt.decode_ms/1000) : null;
+    // Pre-fill speed should use NEW tokens only (prompt_tokens - reused), not total prompt_tokens
+    const newTokens = (tt.prompt_tokens || 0) - (tt.reused || 0);
+    const avgPre = tt.prompt_ms>0 && newTokens>0 ? newTokens/(tt.prompt_ms/1000) : null;
+    const ts = [
+      ['请求次数', int(tt.requests)], ['输入 tokens', int(tt.prompt_tokens)], ['输出 tokens', int(tt.output_tokens)],
+      ['平均解码速度', num(avgDec,1)+' tok/s'], ['平均预填充速度', num(avgPre,1)+' tok/s'], ['草稿接受率', int(tt.drafts_accepted)+' / '+int(tt.drafts_offered)]
+    ];
+    $('totalStats').innerHTML=ts.map(x=>'<div class="stat"><div class="sk">'+x[0]+'</div><div class="sv">'+x[1]+'</div></div>').join('');
+
+    if (m&&m.history) {
+      drawChart($('chartGpu'), m.history.gpu_util, {max:100, minMax:10, color:'#5bc0ff', fill:'rgba(91,192,255,.28)'});
+      drawChart($('chartTok'), m.history.tok_s, {minMax:10, color:'#3ddca2', fill:'rgba(61,220,162,.22)'});
+    }
+    $('updated').textContent=hhmmss(null);
+    $('btnLoad').disabled=loaded;
+    $('btnUnload').disabled=!loaded;
+  }
+
+  function showOffline(err){
+    $('offline').style.display='block';
+    $('connPill').className='pill bad'; $('connPill').textContent='已断开';
+    if (err) $('offline').textContent='无法连接 StrataRouter（9931）：'+err+'。请打开桌面「Strata 路由控制台」点击「启动服务」。';
+    $('btnLoad').disabled=false; $('btnUnload').disabled=true;
+  }
+
+  async function tick(){
+    try {
+      const r=await fetch('/api/snapshot',{cache:'no-store'});
+      if(!r.ok) throw new Error('HTTP '+r.status);
+      const s=await r.json();
+      if(!s.health||!s.metrics){ throw new Error('路由未就绪'); }
+      lastSnap=s; render(s);
+    } catch(e) { showOffline(e.message||String(e)); }
+  }
+
+  async function action(name, btn){
+    const old=btn.textContent; btn.disabled=true; btn.textContent='处理中…';
+    try {
+      const r=await fetch('/api/'+name,{method:'POST'});
+      if(!r.ok) throw new Error(await r.text());
+      await tick();
+    } catch(e) { alert('操作失败：'+(e.message||e)); await tick(); }
+    finally { btn.textContent=old; }
+  }
+
+  $('btnLoad').addEventListener('click', ()=>action('load',$('btnLoad')));
+  $('btnUnload').addEventListener('click', ()=>action('unload',$('btnUnload')));
+  window.addEventListener('resize', ()=>{ if(lastSnap&&lastSnap.metrics&&lastSnap.metrics.history){ drawChart($('chartGpu'),lastSnap.metrics.history.gpu_util,{max:100,minMax:10,color:'#5bc0ff',fill:'rgba(91,192,255,.28)'}); drawChart($('chartTok'),lastSnap.metrics.history.tok_s,{minMax:10,color:'#3ddca2',fill:'rgba(61,220,162,.22)'}); }});
+  
+  // Load versions once on startup
+  loadVersions();
+  
+  tick();
+  setInterval(tick, 1000);
+})();
+</script>
+</body>
+</html>

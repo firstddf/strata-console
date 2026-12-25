@@ -54,6 +54,18 @@ Strata 路由控制台的独立 Rust 实现：单 exe（egui/eframe + 系统托�
 - `gui-settings.json`：两个自启开关状态。
 - 路由配置 `strata-router.json`、预设 `presets/*.json`、`preset-visibility.json`、`api-key.txt` 均在 `router_dir` 下。
 
+## router/ 目录（服务端模板）
+
+控制台只管 GUI；它管理的服务与配置侧在 `router/` 子目录（模板，已脱敏）：
+服务入口脚本（`run-strata-router.bat`、`strata-router.ps1/.cmd`、`install-strata-router.ps1`、
+`sync-dsh-context.ps1`、`restart-once.ps1`）、监控面板（`monitor.html` + `dashboard_server.py`，9933 端口）、
+路由配置与预设示例（`strata-router.example.json`、`presets/*.json`）、`api-key.example.txt`。
+
+把 `router/` 复制到本机任意位置作为 `router_dir`（首运行设置里填），按 [router/README.md](router/README.md)
+替换占位路径（`<STRATA_DIR>` / `<MODELS_DIR>` / `<USERPROFILE>` / `<ROUTER_DIR>`），
+复制 `api-key.example.txt` 为 `api-key.txt` 并填入密钥。旧 PowerShell 控制台（`strata-router-gui.ps1`）
+未收录——本项目已全覆盖其功能。
+
 ## 已知差异（vs PowerShell 控制台）
 
 - 监控面板改为打开网页（9933），非内嵌视图。

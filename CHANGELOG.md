@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased (2026-12-25)
+
+- Added `router/` service-side template (sanitized): service scripts
+  (`run-strata-router.bat`, `strata-router.ps1/.cmd`, `install-strata-router.ps1`,
+  `sync-dsh-context.ps1`, `restart-once.ps1`), monitor page (`monitor.html` +
+  `dashboard_server.py`), example router configs (`strata-router.example.json`,
+  `strata-router-ctx1m.example.json`), standard presets (`presets/*.json`),
+  `preset-visibility.json`, and `api-key.example.txt`. Machine paths replaced with
+  placeholders; `.gitignore` covers runtime artifacts; README documents the pairing.
+- Old PowerShell console (`strata-router-gui.ps1`) intentionally not included.
+
 ## 0.01 (2026-12-25)
 
 Initial GitHub release: Rust re-implementation of the Strata router console

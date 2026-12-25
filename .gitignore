@@ -1,2 +1,10 @@
 /target
 **/*.rs.bk
+
+# router template: runtime artifacts (when router/ is used as a live router_dir)
+router/strata-router.json
+router/api-key.txt
+router/gui-settings.json
+router/logs/
+router/backups/
+router/admin-install-result.txt
