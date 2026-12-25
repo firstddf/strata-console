@@ -5,6 +5,7 @@
 router/strata-router.json
 router/api-key.txt
 router/gui-settings.json
+router/usage-history.json
 router/logs/
 router/backups/
 router/admin-install-result.txt

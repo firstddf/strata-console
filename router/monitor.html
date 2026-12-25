@@ -44,6 +44,7 @@ h1{margin:6px 0 4px;font-size:34px;font-weight:650;letter-spacing:.4px}
 .btn:disabled{opacity:.45;cursor:wait}
 .offline{display:none;margin:0 0 16px;padding:12px 16px;border-radius:12px;background:rgba(255,107,125,.12);border:1px solid rgba(255,107,125,.3);color:#ffd0d5;font-size:13px}
 .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.trio{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:14px}
 .card{background:linear-gradient(180deg,var(--card) 0%,var(--card2) 100%);border:1px solid var(--line);border-radius:16px;padding:16px 18px;box-shadow:0 18px 40px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.035);backdrop-filter:blur(6px)}
 .k{font-size:11px;letter-spacing:.09em;color:var(--muted);text-transform:uppercase;font-weight:600}
 .v{font-size:36px;font-weight:650;line-height:1.15;margin:8px 0 3px;font-variant-numeric:tabular-nums;letter-spacing:.2px}
@@ -79,7 +80,7 @@ td.dim{color:var(--muted)}
 .ok{color:var(--good)} .warnc{color:var(--warn)} .badc{color:var(--bad)}
 .versions{margin-top:8px;font-size:12px;line-height:1.6;color:#8ea4c4;display:inline}
 .versions b{color:#b9d4f5;font-weight:600;margin-right:4px}
-@media(max-width:1100px){.kpis{grid-template-columns:repeat(2,1fr)}.details{grid-template-columns:1fr}.charts{grid-template-columns:1fr}}
+@media(max-width:1100px){.kpis{grid-template-columns:repeat(2,1fr)}.trio{grid-template-columns:1fr}.details{grid-template-columns:1fr}.charts{grid-template-columns:1fr}}
 @media(max-width:680px){.wrap{padding:18px 14px}.stats{grid-template-columns:repeat(2,1fr)}h1{font-size:28px}.v{font-size:30px}}
 </style>
 </head>
@@ -166,6 +167,38 @@ td.dim{color:var(--muted)}
   <section class="card tablecard">
     <h3>累计统计</h3>
     <div class="stats" id="totalStats"></div>
+  </section>
+
+  <section class="trio">
+    <div class="card">
+      <h3>今日 <em>按日采样汇总 · 闲时价折算</em></h3>
+      <div class="stats" id="todayStats"></div>
+    </div>
+    <div class="card">
+      <h3>本月 <em>月初至今 · 闲时价折算</em></h3>
+      <div class="stats" id="monthStats"></div>
+    </div>
+    <div class="card">
+      <h3>价格标准参考 <em>deepseek-flash · 元 / 百万 tokens</em></h3>
+      <div class="stats" id="priceRef"></div>
+      <div class="conv" id="priceNote"></div>
+    </div>
+  </section>
+
+  <section class="card tablecard">
+    <h3>每日统计 <em>近 30 天 · 闲时价折算</em></h3>
+    <table>
+      <thead><tr><th>日期</th><th>输入·命中</th><th>输入·未命中</th><th>输出</th><th>请求数</th><th>账单·闲时（¥）</th><th>账单·分时（¥）</th><th>电费（¥）</th></tr></thead>
+      <tbody id="dayBody"><tr><td colspan="8" class="dim">暂无数据</td></tr></tbody>
+    </table>
+  </section>
+
+  <section class="card tablecard">
+    <h3>每月统计 <em>逐月汇总</em></h3>
+    <table>
+      <thead><tr><th>月份</th><th>输入·命中</th><th>输入·未命中</th><th>输出</th><th>请求数</th><th>账单·闲时（¥）</th><th>账单·分时（¥）</th><th>电费（¥）</th></tr></thead>
+      <tbody id="monthBody"><tr><td colspan="8" class="dim">暂无数据</td></tr></tbody>
+    </table>
   </section>
 
   <div class="foot">
@@ -411,6 +444,38 @@ td.dim{color:var(--muted)}
   
   tick();
   setInterval(tick, 1000);
+
+  // Usage history (daily/monthly aggregation, sampled server-side every 60s)
+  const yuan = v => (v===null||v===undefined) ? '—' : '¥' + Number(v).toFixed(2);
+  function usageSeq(s){
+    return [
+      ['输入·命中', int(s.hit)], ['输入·未命中', int(s.miss)], ['输出', int(s.out)],
+      ['请求数', int(s.req)], ['等价账单（闲时）', yuan(s.cost)],
+      ['等价账单（分时）', yuan(s.cost_tou)],
+      ['电费', yuan(s.elec_cost)], ['净省（闲时−电费）', yuan(s.net)], ['净省（分时−电费）', yuan(s.net_tou)]
+    ].map(x=>'<div class="stat"><div class="sk">'+x[0]+'</div><div class="sv">'+x[1]+'</div></div>').join('');
+  }
+  function renderUsage(u){
+    $('todayStats').innerHTML=usageSeq(u.today_stats);
+    $('monthStats').innerHTML=usageSeq(u.month_stats);
+    const p=u.prices;
+    const pr=[['闲时·命中',p.off_peak.input_cache_hit],['闲时·未命中',p.off_peak.input_cache_miss],['闲时·输出',p.off_peak.output],['高峰·命中',p.peak.input_cache_hit],['高峰·未命中',p.peak.input_cache_miss],['高峰·输出',p.peak.output]];
+    $('priceRef').innerHTML=pr.map(x=>'<div class="stat"><div class="sk">'+x[0]+'</div><div class="sv">¥'+x[1]+'</div><div class="ss">元 / 百万 tokens</div></div>').join('');
+    $('priceNote').innerHTML='<b>'+esc(p.model)+'</b> · 高峰时段：'+esc(p.peak_hours)+' · 分时：'+esc(p.time_of_use.rule)+' · 电费估算 ¥'+p.electricity.rate_cny_per_kwh+'/kWh（仅 GPU 功耗）· <a href="'+esc(p.source)+'" style="color:var(--accent)">官方价格页</a>';
+    const dayRows=Object.entries(u.days).sort((a,b)=>a[0]<b[0]?1:-1).slice(0,30);
+    $('dayBody').innerHTML=dayRows.length?dayRows.map(([d,s])=>'<tr><td class="dim">'+d+'</td><td>'+int(s.hit)+'</td><td>'+int(s.miss)+'</td><td>'+int(s.out)+'</td><td>'+int(s.req)+'</td><td>'+yuan(s.cost)+'</td><td>'+yuan(s.cost_tou)+'</td><td>'+yuan(s.elec_cost)+'</td></tr>').join(''):'<tr><td colspan="8" class="dim">暂无数据</td></tr>';
+    const monRows=Object.entries(u.months).sort((a,b)=>a[0]<b[0]?1:-1);
+    $('monthBody').innerHTML=monRows.length?monRows.map(([mo,s])=>'<tr><td>'+mo+'</td><td>'+int(s.hit)+'</td><td>'+int(s.miss)+'</td><td>'+int(s.out)+'</td><td>'+int(s.req)+'</td><td>'+yuan(s.cost)+'</td><td>'+yuan(s.cost_tou)+'</td><td>'+yuan(s.elec_cost)+'</td></tr>').join(''):'<tr><td colspan="8" class="dim">暂无数据</td></tr>';
+  }
+  async function loadUsage(){
+    try {
+      const r=await fetch('/api/usage-history',{cache:'no-store'});
+      if(!r.ok) throw new Error('HTTP '+r.status);
+      renderUsage(await r.json());
+    } catch(e) { console.error('usage-history failed:', e); }
+  }
+  loadUsage();
+  setInterval(loadUsage, 60000);
 })();
 </script>
 </body>
