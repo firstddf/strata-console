@@ -2,51 +2,40 @@
 
 ## 0.0.3 (2026-12-25)
 
-- Fix: save-as parameter file always failed — the containment check compared the
-  file-dialog path against `canonicalize()`'s Windows `\\?\` verbatim form, so
-  `starts_with` never matched. Now the target's parent is canonicalized and
-  compared component-wise against the presets dir (unit test
-  `save_as_requires_presets_dir`); the error message shows the plain path.
-- Added: monitor proxy (dashboard_server.py, 9933) auto-start — the console
-  probes `/api/ping` at startup and on the monitor-panel button and spawns the
-  proxy when dead (replaces the PS-era on-demand launcher; the desktop shortcut
-  / launcher stays as a backup entry).
-- Synced router/ template: monitor daily/monthly statistics
-  (`dashboard_server.py`, `monitor.html`).
-- Version 0.0.3: GitHub Release `v0.0.3` attaches the exe and
-  `strata-router-template.zip`.
+- 修复：「另存为参数文件」必败——包含判断拿保存对话框路径去比 `canonicalize()` 返回的
+  Windows `\\?\` verbatim 前缀形式，`starts_with` 恒 false。改为目标**父目录** canonicalize 后
+  与 presets 目录做组件级比较（单测 `save_as_requires_presets_dir`）；错误消息改显普通路径。
+- 新增：监控代理（`dashboard_server.py`，9933）自启——控制台启动时与【监控面板】按钮点击
+  探活 `/api/ping`，不活即拉起代理（取代 PS 时代 launcher 的按需拉起；桌面快捷方式/
+  launcher 脚本保留作备用入口）。
+- 同步 router/ 模板：监控每日/每月统计（`dashboard_server.py`、`monitor.html`）。
+- 版本 0.0.3：GitHub Release `v0.0.3` 附 exe 与 `strata-router-template.zip`。
 
 ## 0.0.2 (2026-12-25)
 
-- Added `router/` service-side template (sanitized): service scripts
-  (`run-strata-router.bat`, `strata-router.ps1/.cmd`, `install-strata-router.ps1`,
-  `sync-dsh-context.ps1`, `restart-once.ps1`), monitor page (`monitor.html` +
-  `dashboard_server.py`), example router configs (`strata-router.example.json`,
-  `strata-router-ctx1m.example.json`), standard presets (`presets/*.json`),
-  `preset-visibility.json`, and `api-key.example.txt`. Machine paths replaced with
-  placeholders; `.gitignore` covers runtime artifacts; README documents the pairing.
-- Old PowerShell console (`strata-router-gui.ps1`) intentionally not included.
-- Screenshots refreshed to the current build: console screenshot now shows the masked
-  API key and the Shape Engine-only version line; monitor screenshot replaced with the
-  current dark dashboard (hardware line, KPI cards, charts); README embeds the monitor shot.
-- Version 0.0.2: GitHub Release `v0.0.2` attaches the exe and `strata-router-template.zip` (router/ template).
+- 新增 `router/` 服务端模板（脱敏）：服务脚本（`run-strata-router.bat`、
+  `strata-router.ps1/.cmd`、`install-strata-router.ps1`、`sync-dsh-context.ps1`、
+  `restart-once.ps1`）、监控页（`monitor.html` + `dashboard_server.py`）、路由配置示例
+  （`strata-router.example.json`、`strata-router-ctx1m.example.json`）、标准预设（`presets/*.json`）、
+  `preset-visibility.json`、`api-key.example.txt`。机器路径换占位符；`.gitignore` 覆盖运行产物；
+  README 记配套关系。
+- 旧 PowerShell 控制台（`strata-router-gui.ps1`）刻意不收录。
+- 截图刷新到当前构建：控制台截图改显掩码 API key 与仅 Shape Engine 版本行；监控截图换当前
+  暗色仪表盘（硬件行、KPI 卡、图表）；README 内嵌监控截图。
+- 版本 0.0.2：GitHub Release `v0.0.2` 附 exe 与 `strata-router-template.zip`（router/ 模板）。
 
 ## 0.01 (2026-12-25)
 
-Initial GitHub release: Rust re-implementation of the Strata router console
-(replaces the PowerShell WinForms console).
+首个 GitHub 发布：Strata 路由控制台的 Rust 重实现（替代 PowerShell WinForms 控制台）。
 
-- Single portable exe (egui/eframe + tray-icon); single-instance via TCP handshake.
-- Minimize / close hide to tray (taskbar button disappears, tray icon is the entry);
-  global hotkey Ctrl+Alt+S and relaunch also restore.
-- Service control: start / stop / restart (draft backup written on apply), load / unload model.
-- Qwen4 parameter editing with draft model (thinking / context / prefill / MTP / vram reserve);
-  read arbitrary router JSON; save-as preset into the dropdown.
-- Model + preset dropdowns filtered by arch (qwen4 / nemochonk); preset visibility management.
-- API key display/copy, Base URL copy.
-- Monitor opens the web page at `http://<host>:9933/`.
-- Two independent autostart toggles: service boot autostart (scheduled task) and console
-  login autostart to tray (HKCU Run).
-- First-run setup with directory browse buttons + permission hint; responsive layout.
-- Tray icon renders only when the exe runs at Medium integrity (deploy to a normal directory;
-  see README "目录权限").
+- 单便携 exe（egui/eframe + tray-icon）；TCP 握手单实例。
+- 最小化 / ✕ 收托盘（任务栏按钮消失、托盘图标作入口）；全局热键 Ctrl+Alt+S 与重复启动亦可唤起。
+- 服务控制：启动 / 停止 / 重启（底稿备份写回才生效）、加载 / 卸载模型。
+- Qwen4 参数编辑与底稿模型（思考档 / 上下文 / 预填 / MTP / 预留显存）；读取任意路由 JSON 回填；
+  另存为参数文件进下拉。
+- 模型 + 参数文件下拉按 arch 过滤（qwen4 / nemochonk）；预设显示管理。
+- API key 显示/复制、Base URL 复制。
+- 监控打开网页 `http://<host>:9933/`。
+- 两个独立自启开关：服务开机自启（计划任务）与控制台登录后自启缩托盘（HKCU Run）。
+- 首运行设置：目录浏览按钮 + 权限提示；响应式布局。
+- 托盘图标仅在 exe 以 Medium 完整性运行时渲染（部署到普通目录；见 README「目录权限」）。
