@@ -1193,6 +1193,8 @@ fn render_setup(ui: &mut egui::Ui, state: &Arc<Mutex<CoreState>>, _ctx: &egui::C
             if ui.button("浏览…").clicked() {
                 if let Some(p) = rfd::FileDialog::new().pick_folder() {
                     strata = p.to_string_lossy().to_string();
+                    // Persist to state so the next frame's re-read shows it.
+                    state.lock().unwrap().setup_strata = strata.clone();
                 }
             }
         });
@@ -1207,6 +1209,7 @@ fn render_setup(ui: &mut egui::Ui, state: &Arc<Mutex<CoreState>>, _ctx: &egui::C
             if ui.button("浏览…").clicked() {
                 if let Some(p) = rfd::FileDialog::new().pick_folder() {
                     router = p.to_string_lossy().to_string();
+                    state.lock().unwrap().setup_router = router.clone();
                 }
             }
         });
@@ -1221,6 +1224,7 @@ fn render_setup(ui: &mut egui::Ui, state: &Arc<Mutex<CoreState>>, _ctx: &egui::C
             if ui.button("浏览…").clicked() {
                 if let Some(p) = rfd::FileDialog::new().pick_folder() {
                     models = p.to_string_lossy().to_string();
+                    state.lock().unwrap().setup_models = models.clone();
                 }
             }
         });

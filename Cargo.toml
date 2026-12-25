@@ -1,6 +1,6 @@
 [package]
 name = "strata-console"
-version = "0.01"
+version = "0.0.1"
 edition = "2021"
 description = "Strata router standalone console (Rust rewrite of strata-router-gui.ps1)"
 
