@@ -16,6 +16,9 @@ fn agent_with_timeout(t: Duration) -> ureq::Agent {
     ureq::Agent::new_with_config(cfg)
 }
 
+/// Cloneable so a worker thread can run a verb on a private copy while the
+/// shared state lock is NOT held (the GUI worker clones it to stay lock-free).
+#[derive(Clone)]
 pub struct RouterApi {
     base: String,
     api_key: String,

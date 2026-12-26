@@ -124,15 +124,28 @@ fn handle_window_events(state: &Arc<Mutex<CoreState>>, ctx: &egui::Context) {
 // ---------------------------------------------------------------------------
 
 fn spawn_service_worker(state: Arc<Mutex<CoreState>>, verb: &'static str) {
-    // Mark busy immediately so the next frame shows "正在执行 …".
+    // Mark busy immediately so the next frame shows "正在执行 …" and the
+    // action buttons grey out (further clicks ineffective until done).
     {
         state.lock().unwrap().busy = Some(verb.to_string());
     }
     std::thread::spawn(move || {
+        // Clone the verb's inputs and take the child under a brief lock, then
+        // run the (potentially long) operation WITHOUT the state lock so the
+        // UI thread stays responsive. Re-lock only to record the result.
+        let (api, cfg, mut child) = {
+            let mut st = state.lock().unwrap();
+            (st.api.clone(), st.config.clone(), st.child.take())
+        };
+        let (ok, msg) = crate::state::run_service_verb(&api, &cfg, &mut child, verb);
+        // Refresh the snapshot lock-free too, so neither the verb nor the
+        // post-action status call holds the lock during slow I/O.
+        let snap = crate::status::collect_status(&api, &cfg);
         let mut st = state.lock().unwrap();
-        let (ok, msg) = st.run_service_action(verb);
+        st.child = child;
+        st.busy = None;
         st.set_message(ok, &msg);
-        st.update_status();
+        st.apply_status(snap);
         if let Some(ctx) = &st.ctx {
             ctx.request_repaint();
         }

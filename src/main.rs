@@ -204,13 +204,20 @@ fn main() {
     // Tray menu/click events are polled on the UI thread each frame
     // (gui::logic), like the reference app; no background pump thread.
 
-    // Status refresh thread (5 s), like the PS console timer.
+    // Status refresh thread (5 s), like the PS console timer. Collects the
+    // snapshot OUTSIDE the lock (clone api/config) so a slow /health or
+    // nvidia-smi call does not stall the UI thread; re-locks only to apply.
     {
         let st = state.clone();
         std::thread::spawn(move || loop {
             std::thread::sleep(Duration::from_secs(5));
+            let (api, cfg) = {
+                let s = st.lock().unwrap();
+                (s.api.clone(), s.config.clone())
+            };
+            let snap = crate::status::collect_status(&api, &cfg);
             let mut s = st.lock().unwrap();
-            s.update_status();
+            s.apply_status(snap);
             if let Some(ctx) = &s.ctx {
                 ctx.request_repaint();
             }

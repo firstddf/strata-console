@@ -179,6 +179,37 @@ fn civil_from_days(z: i64) -> (i64, i64, i64) {
     (if m <= 2 { y + 1 } else { y }, m, d)
 }
 
+/// Run a service verb WITHOUT borrowing `CoreState`, so the caller can do it
+/// while NOT holding the state lock. The GUI worker clones api/config and
+/// takes the child, runs the verb here lock-free (the long steps — unload /
+/// UAC / health poll / engine load — happen inside), then re-locks to record
+/// the result. Returns (ok, message).
+pub fn run_service_verb(
+    api: &RouterApi,
+    cfg: &AppConfig,
+    child: &mut Option<Child>,
+    verb: &str,
+) -> (bool, String) {
+    let res = match verb {
+        "start" => service::service_start(api, cfg, child),
+        "stop" => service::service_stop(api, cfg, child),
+        "restart" => service::service_restart(api, cfg, child),
+        "load" => api.load().map(|_| service::ActionOutcome::Ok("load 完成".to_string())),
+        "unload" => api
+            .unload()
+            .map(|_| service::ActionOutcome::Ok("unload 完成".to_string())),
+        _ => Ok(service::ActionOutcome::Ok(String::new())),
+    };
+    match res {
+        Ok(service::ActionOutcome::AlreadyUp) => (
+            true,
+            "服务已在运行。要应用当前参数或切换上下文档位请点【重启服务】。".to_string(),
+        ),
+        Ok(service::ActionOutcome::Ok(msg)) => (true, msg),
+        Err(e) => (false, format!("操作 {verb} 失败或 UAC 被取消（{e}）。")),
+    }
+}
+
 impl CoreState {
     pub fn new(loaded: LoadedConfig, start_tray: bool) -> Self {
         let api_key = loaded.config.resolve_api_key();
@@ -737,30 +768,14 @@ pub fn save_draft_as_preset_file(&mut self, path: &Path) -> Result<PathBuf, Stri
     // Service actions
     // ------------------------------------------------------------------
 
-    /// Run a service verb while holding the lock (like the PS console's
-    /// blocking Invoke-Helper). Returns (ok, message).
+    /// Run a service verb while holding the lock (headless / CLI path). The
+    /// GUI worker calls `run_service_verb` directly instead, so it can drop
+    /// the lock for the duration of a long operation and keep the UI alive.
     pub fn run_service_action(&mut self, verb: &str) -> (bool, String) {
         self.busy = Some(verb.to_string());
-        let res = match verb {
-            "start" => service::service_start(&self.api, &self.config, &mut self.child),
-            "stop" => service::service_stop(&self.api, &self.config, &mut self.child),
-            "restart" => service::service_restart(&self.api, &self.config, &mut self.child),
-            "load" => self.api.load().map(|_| service::ActionOutcome::Ok("load 完成".to_string())),
-            "unload" => self
-                .api
-                .unload()
-                .map(|_| service::ActionOutcome::Ok("unload 完成".to_string())),
-            _ => Ok(service::ActionOutcome::Ok(String::new())),
-        };
+        let res = run_service_verb(&self.api, &self.config, &mut self.child, verb);
         self.busy = None;
-        match res {
-            Ok(service::ActionOutcome::AlreadyUp) => (
-                true,
-                "服务已在运行。要应用当前参数或切换上下文档位请点【重启服务】。".to_string(),
-            ),
-            Ok(service::ActionOutcome::Ok(msg)) => (true, msg),
-            Err(e) => (false, format!("操作 {verb} 失败或 UAC 被取消（{e}）。")),
-        }
+        res
     }
 
     /// Toggle boot autostart of the scheduled task (like the svcCheck handler).
@@ -783,9 +798,13 @@ pub fn save_draft_as_preset_file(&mut self, path: &Path) -> Result<PathBuf, Stri
     // Status refresh
     // ------------------------------------------------------------------
 
-    pub fn update_status(&mut self) {
+    /// Apply a freshly collected status snapshot (caller holds the lock). The
+    /// slow collection is done OUTSIDE the lock by the GUI status thread (it
+    /// clones api/config and calls `status::collect_status`); this only does
+    /// the cheap state mutation.
+    pub fn apply_status(&mut self, snap: StatusSnapshot) {
         self.sync_draft_from_active_if_clean();
-        self.status = status::collect_status(&self.api, &self.config);
+        self.status = snap;
         let now = status::now_secs_pub();
         let stale = match &self.versions_cached {
             Some((t, _)) => now.saturating_sub(*t) > 60,
@@ -798,6 +817,15 @@ pub fn save_draft_as_preset_file(&mut self, path: &Path) -> Result<PathBuf, Stri
         if let Some((_, v)) = &self.versions_cached {
             self.status.versions = Some(v.clone());
         }
+    }
+
+    /// Collect + apply while holding the lock (headless, startup, manual
+    /// refresh). The GUI status thread uses `apply_status` with a lock-free
+    /// collection instead, so a slow /health or nvidia-smi call never stalls
+    /// the UI thread.
+    pub fn update_status(&mut self) {
+        let snap = status::collect_status(&self.api, &self.config);
+        self.apply_status(snap);
     }
 
     // ------------------------------------------------------------------
